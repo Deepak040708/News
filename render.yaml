@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: daily-briefing
+    runtime: node
+    plan: free
+    buildCommand: echo "No package install required"
+    startCommand: node server.mjs
+    healthCheckPath: /health
+    autoDeploy: false

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f6f2">
+  <meta name="description" content="A clear, personal briefing of the stories worth your attention.">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <title>Daily Briefing — Your morning, in context</title>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#today" aria-label="Daily Briefing home"><span class="brand-mark">d<span>.</span></span><span class="brand-name">daily<span>briefing</span></span></a>
+      <div class="side-label">YOUR BRIEFING</div>
+      <nav class="main-nav" aria-label="Main navigation">
+        <button class="nav-item active" data-view="today"><span class="nav-icon">◷</span>Today<span class="nav-count" id="todayCount">—</span></button>
+        <button class="nav-item" data-view="saved"><span class="nav-icon">☆</span>Saved</button>
+      </nav>
+      <div class="side-label topic-label">YOUR TOPICS <button id="editTopics" class="tiny-action">EDIT</button></div>
+      <div id="sidebarTopics" class="topic-list"></div>
+      <div class="sidebar-bottom"><div class="live-dot"></div><span>Sources checked live</span></div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar"><div class="breadcrumb">YOUR SPACE <span>/</span> <b id="topbarSection">TODAY</b></div><div class="top-actions"><span class="date-label" id="dateLabel"></span><button class="avatar" id="openPreferences" aria-label="Open preferences">D</button></div></header>
+      <div class="page-wrap">
+        <section class="greeting-row"><div><div class="eyebrow" id="editionLabel"><span class="sun-mark">✳</span> YOUR DAILY EDITION</div><h1 id="greeting">Good morning.</h1><p class="lede">A little more signal. A lot less noise.</p></div><button id="refreshButton" class="refresh-button"><span aria-hidden="true">↻</span> Refresh briefing</button></section>
+
+        <section class="briefing-banner"><div class="banner-copy"><div class="banner-kicker"><span class="pulse"></span> YOUR PERSONAL BRIEFING <span class="banner-date" id="bannerDate"></span></div><h2 id="bannerTitle">The stories shaping your world.</h2><p id="bannerSummary">Curated around what matters to you, with original sources just one click away.</p><div class="banner-foot"><span class="avatar-stack"><i>G</i><i>B</i><i>+</i></span><span id="sourceCount">Checking trusted sources…</span></div></div><div class="banner-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit-core">d<span>.</span></div><span class="spark spark-a">✳</span><span class="spark spark-b">✦</span><span class="spark spark-c">·</span></div></section>
+
+        <section class="section-heading"><div><div class="eyebrow muted"><span id="editionShort">TODAY'S EDITION</span> <span class="small-dot">·</span> <span id="storyCount" aria-live="polite">LOADING STORIES</span></div><h2>In your orbit <span class="heading-star">✳</span></h2></div><button id="manageInterests" class="text-button">Manage interests <span>↗</span></button></section>
+        <div class="category-tabs" id="categoryTabs" role="tablist" aria-label="Filter by category"></div>
+        <section id="storyGrid" class="story-grid" aria-live="polite"><div class="loading-card">Gathering today's stories<span class="loading-dots">···</span></div></section>
+        <div id="emptyState" class="empty-state hidden"><div class="empty-icon">◌</div><h3>No stories in this orbit yet</h3><p>Try another category or widen your followed topics.</p><button class="primary-button" id="emptyManage">Update interests <span>→</span></button></div>
+
+        <footer class="page-footer"><span>GOOD INFORMATION, GENTLY DELIVERED.</span><span>Stories link to their original publishers <b>↗</b></span></footer>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="preferencesDialog" class="preferences-dialog">
+    <form method="dialog" id="preferencesForm">
+      <div class="dialog-top"><div><div class="eyebrow muted">MAKE IT YOURS</div><h2>Your interests</h2></div><button class="close-button" value="cancel" aria-label="Close">×</button></div>
+      <p class="dialog-intro">Choose the topics and places you want in your morning briefing. Your picks shape what we show and what your notification highlights.</p>
+      <div class="form-section"><span class="field-label" id="categoryChoicesLabel">CATEGORIES</span><div id="categoryChoices" class="choice-grid" role="group" aria-labelledby="categoryChoicesLabel"></div></div>
+      <div class="form-section"><label class="field-label" for="followedTopics">TOPICS TO FOLLOW <span>comma separated</span></label><textarea id="followedTopics" rows="3" placeholder="Artificial intelligence, startups, climate"></textarea><div class="suggestions"><button type="button" data-add="OpenAI">+ OpenAI</button><button type="button" data-add="Google">+ Google</button><button type="button" data-add="Indian economy">+ Indian economy</button><button type="button" data-add="Space">+ Space</button></div></div>
+      <div class="form-section"><label class="field-label" for="excludedTopics">TOPICS TO SKIP <span>optional</span></label><input id="excludedTopics" type="text" placeholder="Topics or keywords to leave out"></div>
+      <div class="form-section split-fields"><div><label class="field-label" for="regionSelect">REGION</label><select id="regionSelect"><option value="Global">Global</option><option value="India">India</option><option value="Asia">Asia</option><option value="Europe">Europe</option><option value="Americas">Americas</option></select></div><div><label class="field-label" for="briefingTime">MORNING BRIEFING</label><input id="briefingTime" type="time" value="07:00"></div></div>
+      <div class="dialog-note"><span>◷</span> Notification delivery needs browser permission. On iPhone, add this app to your Home Screen first.</div>
+      <div class="dialog-actions"><button type="button" class="secondary-button" id="enableNotifications">Enable notifications</button><button type="submit" class="primary-button" id="savePreferences" value="save">Save preferences <span>→</span></button></div>
+      <p id="notificationStatus" class="notification-status" aria-live="polite"></p>
+    </form>
+  </dialog>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="/app.js" defer></script>
+</body>
+</html>
