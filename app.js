@@ -4,6 +4,7 @@ const DEFAULT_PREFS = { categories: [...CATEGORIES], followed: ['Artificial inte
 let prefs = loadPrefs();
 let stories = [];
 let activeCategory = 'All stories';
+let activeTopic = '';
 let activeView = 'today';
 let scheduledTimeout;
 const $ = selector => document.querySelector(selector);
@@ -56,7 +57,7 @@ function rankAndFilter() {
 }
 
 function renderTopics() {
-  $('#sidebarTopics').innerHTML = (prefs.followed || []).slice(0, 6).map((topic, i) => `<button class="topic-chip" data-topic="${esc(topic)}"><span class="topic-dot dot-${i % 5}"></span>${esc(topic)}</button>`).join('') || '<p class="no-topics">Add a few topics to follow.</p>';
+  $('#sidebarTopics').innerHTML = (prefs.followed || []).slice(0, 6).map((topic, i) => `<button class="topic-chip ${normal(activeTopic) === normal(topic) ? 'selected' : ''}" data-topic="${esc(topic)}" aria-pressed="${normal(activeTopic) === normal(topic)}"><span class="topic-dot dot-${i % 5}"></span>${esc(topic)}</button>`).join('') || '<p class="no-topics">Add a few topics to follow.</p>';
 }
 
 function renderTabs() {
@@ -69,14 +70,15 @@ function renderStories() {
   let visible = rankAndFilter();
   if (savedOnly) visible = visible.filter(story => (prefs.saved || []).includes(story.url));
   if (activeCategory !== 'All stories') visible = visible.filter(story => story.category === activeCategory);
+  if (activeTopic) visible = visible.filter(story => story.matching.some(topic => normal(topic) === normal(activeTopic)));
   const grid = $('#storyGrid');
   $('#storyCount').textContent = `${visible.length} ${visible.length === 1 ? 'STORY' : 'STORIES'} ${savedOnly ? 'SAVED' : 'FOR YOU'}`;
-  $('#todayCount').textContent = String(rankAndFilter().length);
+  $('#todayCount').textContent = String(activeTopic ? rankAndFilter().filter(story => story.matching.some(topic => normal(topic) === normal(activeTopic))).length : rankAndFilter().length);
   $('#emptyState').classList.toggle('hidden', visible.length > 0);
   grid.classList.toggle('hidden', visible.length === 0);
   if (!visible.length) {
     $('#emptyState h3').textContent = savedOnly ? 'Nothing saved yet' : 'No stories in this orbit yet';
-    $('#emptyState p').textContent = savedOnly ? 'Save a story with the star button and it will be ready here.' : 'Try another category or widen your followed topics.';
+    $('#emptyState p').textContent = savedOnly ? 'Save a story with the star button and it will be ready here.' : activeTopic ? `No stories match ${activeTopic} in your selected categories right now. Try another topic or category.` : 'Try another category or widen your followed topics.';
     $('#emptyManage').classList.toggle('hidden', savedOnly);
   } else {
     $('#emptyManage').classList.remove('hidden');
@@ -92,7 +94,8 @@ function renderStories() {
       <div class="story-source"><span class="publisher-mark">${esc((story.publisher || 'N').slice(0, 1).toUpperCase())}</span><span>${esc(story.publisher || 'Original publisher')}</span><span class="source-divider">·</span><span>Source report</span><a href="${esc(story.url)}" target="_blank" rel="noopener noreferrer" aria-label="Open original source">↗</a></div>
     </article>`;
   }).join('');
-  if (visible.length) $('#bannerSummary').textContent = `${visible.length} stories from your selected categories${prefs.followed.length ? `, ranked around ${prefs.followed.slice(0, 3).join(', ')}` : ''}.`; 
+  $('#bannerTitle').textContent = visible.length ? `A fresh look at ${visible.length} ${visible.length === 1 ? 'story' : 'stories'}.` : savedOnly && stories.length ? 'Your reading list is waiting.' : 'Your briefing is ready to take shape.';
+  $('#bannerSummary').textContent = activeTopic && visible.length ? `${visible.length} stories matching ${activeTopic}, from your selected categories.` : visible.length ? `${visible.length} stories from your selected categories${prefs.followed.length ? `, ranked around ${prefs.followed.slice(0, 3).join(', ')}` : ''}.` : activeTopic ? `Showing stories that match ${activeTopic}.` : 'Curated around what matters to you, with original sources just one click away.';
 }
 
 function updateDate() {
@@ -128,7 +131,6 @@ async function fetchBriefing() {
       $('#bannerTitle').textContent = 'Your briefing is ready to take shape.';
       $('#bannerSummary').textContent = data.failedFeeds === data.feedCount ? 'News feeds could not be reached. Try refreshing when you are online.' : 'No stories came back from the selected sources right now.';
     } else {
-      $('#bannerTitle').textContent = `A fresh look at ${stories.length} stories.`;
       renderStories();
     }
     renderStories();
@@ -170,6 +172,8 @@ function scheduleLocalReminder() {
 document.addEventListener('click', event => {
   const category = event.target.closest('[data-category]');
   if (category) { activeCategory = category.dataset.category; renderTabs(); renderStories(); }
+  const topic = event.target.closest('[data-topic]');
+  if (topic) { activeTopic = normal(activeTopic) === normal(topic.dataset.topic) ? '' : topic.dataset.topic; activeCategory = 'All stories'; renderTopics(); renderTabs(); renderStories(); }
   const nav = event.target.closest('[data-view]');
   if (nav) setView(nav.dataset.view);
   const save = event.target.closest('[data-save]');
@@ -188,6 +192,8 @@ $('#preferencesForm').addEventListener('submit', event => {
   prefs.excluded = terms($('#excludedTopics').value);
   prefs.region = $('#regionSelect').value;
   prefs.time = $('#briefingTime').value || '07:00';
+  if (activeTopic && !prefs.followed.some(topic => normal(topic) === normal(activeTopic))) activeTopic = '';
+  if (activeCategory !== 'All stories' && !prefs.categories.includes(activeCategory)) activeCategory = 'All stories';
   savePrefs(); $('#preferencesDialog').close(); renderTopics(); renderTabs(); renderStories(); scheduleLocalReminder(); toast('Your briefing has been updated'); fetchBriefing();
 });
 
