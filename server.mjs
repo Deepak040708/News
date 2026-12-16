@@ -15,10 +15,20 @@ const baseFeeds = [
 ];
 
 function decode(text = '') {
-  return text.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]*>/g, ' ')
+  let value = text.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1');
+  const decodeEntities = input => input
     .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
-    .replace(/\s+/g, ' ').trim();
+    .replace(/&#(\d+);/g, (_, n) => {
+      const point = Number(n);
+      return point <= 0x10ffff && (point < 0xd800 || point > 0xdfff) ? String.fromCodePoint(point) : '�';
+    })
+    .replace(/&#x([\da-f]+);/gi, (_, n) => {
+      const point = parseInt(n, 16);
+      return point <= 0x10ffff && (point < 0xd800 || point > 0xdfff) ? String.fromCodePoint(point) : '�';
+    });
+  for (let pass = 0; pass < 2; pass++) value = decodeEntities(value);
+  return value.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 function tag(xml, name) {
@@ -101,3 +111,4 @@ createServer(async (req, res) => {
     res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); res.end('Not found');
   }
 }).listen(port, host, () => console.log(`Daily Briefing running at http://${host === '127.0.0.1' ? '127.0.0.1' : host}:${port}`));
+
