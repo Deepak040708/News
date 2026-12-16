@@ -14,10 +14,11 @@ function loadPrefs() {
   try {
     const stored = JSON.parse(localStorage.getItem('daily-briefing-prefs') || '{}');
     const allowedRegions = ['Global', 'India', 'Asia', 'Europe', 'Americas'];
+    const storedCategories = Array.isArray(stored.categories) ? stored.categories.filter(category => CATEGORIES.includes(category)) : [...DEFAULT_PREFS.categories];
     return {
       ...DEFAULT_PREFS,
       ...stored,
-      categories: Array.isArray(stored.categories) ? stored.categories.filter(category => CATEGORIES.includes(category)) : [...DEFAULT_PREFS.categories],
+      categories: storedCategories.length ? storedCategories : [...DEFAULT_PREFS.categories],
       followed: Array.isArray(stored.followed) ? stored.followed.filter(topic => typeof topic === 'string') : [...DEFAULT_PREFS.followed],
       excluded: Array.isArray(stored.excluded) ? stored.excluded.filter(topic => typeof topic === 'string') : [],
       saved: Array.isArray(stored.saved) ? stored.saved.filter(url => typeof url === 'string') : [],
@@ -101,7 +102,8 @@ function renderStories() {
   grid.classList.toggle('hidden', visible.length === 0);
   if (!visible.length) {
     $('#emptyState h3').textContent = savedOnly ? 'Nothing saved yet' : activeTopic ? `No stories for ${activeTopic} yet` : prefs.followed.length ? 'No stories match your followed topics yet' : 'No stories in this orbit yet';
-    $('#emptyState p').textContent = savedOnly ? 'Save a story with the star button and it will be ready here.' : activeTopic ? `No stories match ${activeTopic} in your selected categories right now. Try another topic or category.` : prefs.followed.length ? 'Your briefing matches both your selected categories and followed topics. Add a topic or category to broaden it.' : 'Try another category or widen your followed topics.';
+    const selectedCategories = activeCategory === 'All stories' ? prefs.categories : [activeCategory];
+    $('#emptyState p').textContent = savedOnly ? 'Save a story with the star button and it will be ready here.' : activeTopic ? `No stories match ${activeTopic} in your selected categories right now. Try another topic or category.` : prefs.followed.length ? `Your topics (${prefs.followed.slice(0, 3).join(', ')}) have no matches in ${selectedCategories.join(', ')} today. Add a category or update your topics.` : 'Try another category or widen your followed topics.';
     $('#emptyManage').classList.toggle('hidden', savedOnly);
   } else {
     $('#emptyManage').classList.remove('hidden');
@@ -117,8 +119,8 @@ function renderStories() {
       <div class="story-source"><span class="publisher-mark">${esc((story.publisher || 'N').slice(0, 1).toUpperCase())}</span><span>${esc(story.publisher || 'Original publisher')}</span><span class="source-divider">·</span><span>Source report</span><a href="${esc(story.url)}" target="_blank" rel="noopener noreferrer" aria-label="Open original source">↗</a></div>
     </article>`;
   }).join('');
-  $('#bannerTitle').textContent = visible.length ? savedOnly ? `${visible.length} saved ${visible.length === 1 ? 'story' : 'stories'}.` : `A fresh look at ${visible.length} ${visible.length === 1 ? 'story' : 'stories'}.` : savedOnly && stories.length ? 'Your reading list is waiting.' : 'Your briefing is ready to take shape.';
-  $('#bannerSummary').textContent = savedOnly ? 'Your saved stories stay here, ready when you want to read them.' : activeTopic && visible.length ? `${visible.length} stories matching ${activeTopic}, from your selected categories.` : visible.length ? `${visible.length} stories matching your selected categories${prefs.followed.length ? ` and followed topics ${prefs.followed.slice(0, 3).join(', ')}` : ''}.` : activeTopic ? `Showing stories that match ${activeTopic}.` : 'Curated around what matters to you, with original sources just one click away.';
+  $('#bannerTitle').textContent = visible.length ? savedOnly ? `${visible.length} saved ${visible.length === 1 ? 'story' : 'stories'}.` : `A fresh look at ${visible.length} ${visible.length === 1 ? 'story' : 'stories'}.` : savedOnly ? 'Your reading list is waiting.' : stories.length && prefs.followed.length ? 'No matching stories today.' : 'Your briefing is ready to take shape.';
+  $('#bannerSummary').textContent = savedOnly ? 'Your saved stories stay here, ready when you want to read them.' : activeTopic && visible.length ? `${visible.length} stories matching ${activeTopic}, from your selected categories.` : visible.length ? `${visible.length} stories matching your selected categories${prefs.followed.length ? ` and followed topics ${prefs.followed.slice(0, 3).join(', ')}` : ''}.` : activeTopic ? `Showing stories that match ${activeTopic}.` : stories.length && prefs.followed.length ? 'Only stories matching your followed topics appear here.' : 'Curated around what matters to you, with original sources just one click away.';
 }
 
 function updateDate() {
