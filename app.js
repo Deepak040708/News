@@ -57,12 +57,15 @@ function rankAndFilter() {
 }
 
 function renderTopics() {
-  $('#sidebarTopics').innerHTML = (prefs.followed || []).slice(0, 6).map((topic, i) => `<button class="topic-chip ${normal(activeTopic) === normal(topic) ? 'selected' : ''}" data-topic="${esc(topic)}" aria-pressed="${normal(activeTopic) === normal(topic)}"><span class="topic-dot dot-${i % 5}"></span>${esc(topic)}</button>`).join('') || '<p class="no-topics">Add a few topics to follow.</p>';
+  const topics = (prefs.followed || []).slice(0, 6);
+  const markup = topics.map((topic, i) => `<button type="button" class="topic-chip ${normal(activeTopic) === normal(topic) ? 'selected' : ''}" data-topic="${esc(topic)}" aria-pressed="${normal(activeTopic) === normal(topic)}"><span class="topic-dot dot-${i % 5}" aria-hidden="true"></span>${esc(topic)}</button>`).join('') || '<p class="no-topics">Add a few topics to follow.</p>';
+  $('#sidebarTopics').innerHTML = markup;
+  $('#mobileTopics').innerHTML = markup;
 }
 
 function renderTabs() {
   const categories = ['All stories', ...CATEGORIES.filter(category => prefs.categories.includes(category))];
-  $('#categoryTabs').innerHTML = categories.map(category => `<button role="tab" aria-selected="${activeCategory === category}" class="category-tab ${activeCategory === category ? 'selected' : ''}" data-category="${esc(category)}">${category === 'All stories' ? 'All stories' : `${CATEGORY_ICONS[category]} ${esc(category)}`}</button>`).join('');
+  $('#categoryTabs').innerHTML = categories.map(category => `<button type="button" role="tab" aria-controls="storyGrid" aria-selected="${activeCategory === category}" tabindex="${activeCategory === category ? '0' : '-1'}" class="category-tab ${activeCategory === category ? 'selected' : ''}" data-category="${esc(category)}">${category === 'All stories' ? 'All stories' : `<span aria-hidden="true">${CATEGORY_ICONS[category]}</span> ${esc(category)}`}</button>`).join('');
 }
 
 function renderStories() {
@@ -77,7 +80,7 @@ function renderStories() {
   $('#emptyState').classList.toggle('hidden', visible.length > 0);
   grid.classList.toggle('hidden', visible.length === 0);
   if (!visible.length) {
-    $('#emptyState h3').textContent = savedOnly ? 'Nothing saved yet' : 'No stories in this orbit yet';
+    $('#emptyState h3').textContent = savedOnly ? 'Nothing saved yet' : activeTopic ? `No stories for ${activeTopic} yet` : 'No stories in this orbit yet';
     $('#emptyState p').textContent = savedOnly ? 'Save a story with the star button and it will be ready here.' : activeTopic ? `No stories match ${activeTopic} in your selected categories right now. Try another topic or category.` : 'Try another category or widen your followed topics.';
     $('#emptyManage').classList.toggle('hidden', savedOnly);
   } else {
@@ -130,8 +133,6 @@ async function fetchBriefing() {
     if (!stories.length) {
       $('#bannerTitle').textContent = 'Your briefing is ready to take shape.';
       $('#bannerSummary').textContent = data.failedFeeds === data.feedCount ? 'News feeds could not be reached. Try refreshing when you are online.' : 'No stories came back from the selected sources right now.';
-    } else {
-      renderStories();
     }
     renderStories();
   } catch (error) {
@@ -158,7 +159,7 @@ function setView(view) {
 
 function scheduleLocalReminder() {
   clearTimeout(scheduledTimeout);
-  if (Notification.permission !== 'granted') return;
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const [hours, minutes] = (prefs.time || '07:00').split(':').map(Number);
   const next = new Date(); next.setHours(hours, minutes, 0, 0); if (next <= new Date()) next.setDate(next.getDate() + 1);
   scheduledTimeout = setTimeout(() => {
@@ -171,7 +172,7 @@ function scheduleLocalReminder() {
 
 document.addEventListener('click', event => {
   const category = event.target.closest('[data-category]');
-  if (category) { activeCategory = category.dataset.category; renderTabs(); renderStories(); }
+  if (category) { activeCategory = category.dataset.category; renderTabs(); renderStories(); $('#categoryTabs [aria-selected="true"]')?.focus({ preventScroll: true }); }
   const topic = event.target.closest('[data-topic]');
   if (topic) { activeTopic = normal(activeTopic) === normal(topic.dataset.topic) ? '' : topic.dataset.topic; activeCategory = 'All stories'; renderTopics(); renderTabs(); renderStories(); }
   const nav = event.target.closest('[data-view]');
@@ -182,6 +183,17 @@ document.addEventListener('click', event => {
   if (add) { const topics = terms($('#followedTopics').value); if (!topics.some(t => normal(t) === normal(add.dataset.add))) topics.push(add.dataset.add); $('#followedTopics').value = topics.join(', '); }
   if (event.target.closest('#openPreferences, #editTopics, #manageInterests, #emptyManage')) openPreferences();
   if (event.target.closest('#refreshButton')) fetchBriefing();
+});
+
+$('#categoryTabs').addEventListener('keydown', event => {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+  const tabs = [...$('#categoryTabs').querySelectorAll('[role="tab"]')];
+  const current = tabs.indexOf(document.activeElement);
+  if (current < 0 || !tabs.length) return;
+  event.preventDefault();
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (current + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
+  tabs[next].focus();
+  tabs[next].click();
 });
 
 $('#preferencesForm').addEventListener('submit', event => {

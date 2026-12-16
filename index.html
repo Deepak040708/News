@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f6f2">
+  <meta name="theme-color" content="#f5f6f2">
   <meta name="description" content="A clear, personal briefing of the stories worth your attention.">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -11,6 +11,7 @@
   <title>Daily Briefing — Your morning, in context</title>
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to briefing</a>
   <div class="app-shell">
     <aside class="sidebar">
       <a class="brand" href="#today" aria-label="Daily Briefing home"><span class="brand-mark">d<span>.</span></span><span class="brand-name">daily<span>briefing</span></span></a>
@@ -20,11 +21,11 @@
         <button class="nav-item" data-view="saved"><span class="nav-icon">☆</span>Saved</button>
       </nav>
       <div class="side-label topic-label">YOUR TOPICS <button id="editTopics" class="tiny-action">EDIT</button></div>
-      <div id="sidebarTopics" class="topic-list"></div>
+      <nav id="sidebarTopics" class="topic-list" aria-label="Followed topics"></nav>
       <div class="sidebar-bottom"><div class="live-dot"></div><span>Sources checked live</span></div>
     </aside>
 
-    <main class="main-content">
+    <main class="main-content" id="main-content">
       <header class="topbar"><div class="breadcrumb">YOUR SPACE <span>/</span> <b id="topbarSection">TODAY</b></div><div class="top-actions"><span class="date-label" id="dateLabel"></span><button class="avatar" id="openPreferences" aria-label="Open preferences">D</button></div></header>
       <div class="page-wrap">
         <section class="greeting-row"><div><div class="eyebrow" id="editionLabel"><span class="sun-mark">✳</span> YOUR DAILY EDITION</div><h1 id="greeting">Good morning.</h1><p class="lede">A little more signal. A lot less noise.</p></div><button id="refreshButton" class="refresh-button"><span aria-hidden="true">↻</span> Refresh briefing</button></section>
@@ -32,8 +33,9 @@
         <section class="briefing-banner"><div class="banner-copy"><div class="banner-kicker"><span class="pulse"></span> YOUR PERSONAL BRIEFING <span class="banner-date" id="bannerDate"></span></div><h2 id="bannerTitle">The stories shaping your world.</h2><p id="bannerSummary">Curated around what matters to you, with original sources just one click away.</p><div class="banner-foot"><span class="avatar-stack"><i>G</i><i>B</i><i>+</i></span><span id="sourceCount">Checking trusted sources…</span></div></div><div class="banner-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit-core">d<span>.</span></div><span class="spark spark-a">✳</span><span class="spark spark-b">✦</span><span class="spark spark-c">·</span></div></section>
 
         <section class="section-heading"><div><div class="eyebrow muted"><span id="editionShort">TODAY'S EDITION</span> <span class="small-dot">·</span> <span id="storyCount" aria-live="polite">LOADING STORIES</span></div><h2>In your orbit <span class="heading-star">✳</span></h2></div><button id="manageInterests" class="text-button">Manage interests <span>↗</span></button></section>
+        <section class="mobile-topic-strip" aria-label="Filter by followed topic"><span class="mobile-topic-label">YOUR TOPICS</span><nav id="mobileTopics" class="mobile-topic-list" aria-label="Followed topics"></nav></section>
         <div class="category-tabs" id="categoryTabs" role="tablist" aria-label="Filter by category"></div>
-        <section id="storyGrid" class="story-grid" aria-live="polite"><div class="loading-card">Gathering today's stories<span class="loading-dots">···</span></div></section>
+        <section id="storyGrid" class="story-grid" aria-label="News stories"><div class="loading-card">Gathering today's stories<span class="loading-dots" aria-hidden="true">···</span></div></section>
         <div id="emptyState" class="empty-state hidden"><div class="empty-icon">◌</div><h3>No stories in this orbit yet</h3><p>Try another category or widen your followed topics.</p><button class="primary-button" id="emptyManage">Update interests <span>→</span></button></div>
 
         <footer class="page-footer"><span>GOOD INFORMATION, GENTLY DELIVERED.</span><span>Stories link to their original publishers <b>↗</b></span></footer>
@@ -58,3 +60,4 @@
   <script src="/app.js" defer></script>
 </body>
 </html>
+
