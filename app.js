@@ -9,7 +9,22 @@ let scheduledTimeout;
 const $ = selector => document.querySelector(selector);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-function loadPrefs() { try { return { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem('daily-briefing-prefs') || '{}') }; } catch { return { ...DEFAULT_PREFS }; } }
+function loadPrefs() {
+  try {
+    const stored = JSON.parse(localStorage.getItem('daily-briefing-prefs') || '{}');
+    const allowedRegions = ['Global', 'India', 'Asia', 'Europe', 'Americas'];
+    return {
+      ...DEFAULT_PREFS,
+      ...stored,
+      categories: Array.isArray(stored.categories) ? stored.categories.filter(category => CATEGORIES.includes(category)) : [...DEFAULT_PREFS.categories],
+      followed: Array.isArray(stored.followed) ? stored.followed.filter(topic => typeof topic === 'string') : [...DEFAULT_PREFS.followed],
+      excluded: Array.isArray(stored.excluded) ? stored.excluded.filter(topic => typeof topic === 'string') : [],
+      saved: Array.isArray(stored.saved) ? stored.saved.filter(url => typeof url === 'string') : [],
+      region: allowedRegions.includes(stored.region) ? stored.region : DEFAULT_PREFS.region,
+      time: typeof stored.time === 'string' && /^\d{2}:\d{2}$/.test(stored.time) ? stored.time : DEFAULT_PREFS.time,
+    };
+  } catch { return { ...DEFAULT_PREFS, categories: [...DEFAULT_PREFS.categories], followed: [...DEFAULT_PREFS.followed], excluded: [], saved: [] }; }
+}
 function savePrefs() { localStorage.setItem('daily-briefing-prefs', JSON.stringify(prefs)); }
 function formatDate(date = new Date()) { return new Intl.DateTimeFormat('en-IN', { weekday: 'long', month: 'long', day: 'numeric' }).format(date); }
 function dateStamp(date = new Date()) { return new Intl.DateTimeFormat('en-IN', { weekday: 'long', month: 'long', day: 'numeric' }).format(date).toUpperCase(); }
@@ -192,3 +207,4 @@ updateDate(); renderTopics(); renderTabs(); renderPreferences();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
 scheduleLocalReminder();
 fetchBriefing();
+
