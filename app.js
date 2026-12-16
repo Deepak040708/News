@@ -38,26 +38,44 @@ function timeAgo(raw) {
   return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' }).format(date).toUpperCase();
 }
 function normal(text) { return String(text || '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); }
+function topicMatches(text, topic) {
+  const source = ` ${normal(text)} `;
+  const phrase = normal(topic);
+  if (!phrase) return false;
+  const candidates = [phrase];
+  const aliases = {
+    'artificial intelligence': ['ai'],
+    startups: ['startup', 'start up'],
+    startup: ['startups', 'start up'],
+    'indian economy': ['india economy', 'india s economy', 'indian economic'],
+  };
+  candidates.push(...(aliases[phrase] || []));
+  const words = phrase.split(' ');
+  const last = words.at(-1);
+  if (last.length > 3 && last.endsWith('s')) candidates.push([...words.slice(0, -1), last.slice(0, -1)].join(' '));
+  return candidates.some(candidate => source.includes(` ${normal(candidate)} `));
+}
 function terms(text) { return String(text || '').split(',').map(s => s.trim()).filter(Boolean); }
 function storyText(story) { return `${story.title || ''} ${story.excerpt || ''} ${story.publisher || ''}`.toLowerCase(); }
 
-function rankAndFilter() {
-  const followed = prefs.followed || [];
+function rankAndFilter({ personalized = true } = {}) {
+  const followed = personalized ? (prefs.followed || []).filter(term => typeof term === 'string' && term.trim()) : [];
   const excluded = prefs.excluded || [];
   return stories.filter(story => {
-    if (!(prefs.categories || []).includes(story.category)) return false;
-    if (excluded.some(term => storyText(story).includes(term.toLowerCase()))) return false;
+    if (personalized && !(prefs.categories || []).includes(story.category)) return false;
+    if (personalized && excluded.some(term => storyText(story).includes(term.toLowerCase()))) return false;
     return true;
   }).map(story => {
     const text = storyText(story);
-    const matching = followed.filter(term => text.includes(term.toLowerCase()));
+    const matching = followed.filter(term => topicMatches(text, term));
     const age = Math.max(0, (Date.now() - new Date(story.publishedAt || Date.now()).getTime()) / 3600000);
     return { ...story, matching, score: matching.length * 12 + Math.max(0, 6 - age / 5) };
-  }).sort((a, b) => b.score - a.score || new Date(b.publishedAt || 0) - new Date(a.publishedAt || 0));
+  }).filter(story => followed.length === 0 || story.matching.length > 0)
+    .sort((a, b) => b.score - a.score || new Date(b.publishedAt || 0) - new Date(a.publishedAt || 0));
 }
 
 function renderTopics() {
-  const topics = (prefs.followed || []).slice(0, 6);
+  const topics = prefs.followed || [];
   const markup = topics.map((topic, i) => `<button type="button" class="topic-chip ${normal(activeTopic) === normal(topic) ? 'selected' : ''}" data-topic="${esc(topic)}" aria-pressed="${normal(activeTopic) === normal(topic)}"><span class="topic-dot dot-${i % 5}" aria-hidden="true"></span>${esc(topic)}</button>`).join('') || '<p class="no-topics">Add a few topics to follow.</p>';
   $('#sidebarTopics').innerHTML = markup;
   $('#mobileTopics').innerHTML = markup;
@@ -70,18 +88,20 @@ function renderTabs() {
 
 function renderStories() {
   const savedOnly = activeView === 'saved';
-  let visible = rankAndFilter();
+  let visible = savedOnly ? rankAndFilter({ personalized: false }) : rankAndFilter();
   if (savedOnly) visible = visible.filter(story => (prefs.saved || []).includes(story.url));
-  if (activeCategory !== 'All stories') visible = visible.filter(story => story.category === activeCategory);
-  if (activeTopic) visible = visible.filter(story => story.matching.some(topic => normal(topic) === normal(activeTopic)));
+  else {
+    if (activeCategory !== 'All stories') visible = visible.filter(story => story.category === activeCategory);
+    if (activeTopic) visible = visible.filter(story => story.matching.some(topic => normal(topic) === normal(activeTopic)));
+  }
   const grid = $('#storyGrid');
   $('#storyCount').textContent = `${visible.length} ${visible.length === 1 ? 'STORY' : 'STORIES'} ${savedOnly ? 'SAVED' : 'FOR YOU'}`;
   $('#todayCount').textContent = String(activeTopic ? rankAndFilter().filter(story => story.matching.some(topic => normal(topic) === normal(activeTopic))).length : rankAndFilter().length);
   $('#emptyState').classList.toggle('hidden', visible.length > 0);
   grid.classList.toggle('hidden', visible.length === 0);
   if (!visible.length) {
-    $('#emptyState h3').textContent = savedOnly ? 'Nothing saved yet' : activeTopic ? `No stories for ${activeTopic} yet` : 'No stories in this orbit yet';
-    $('#emptyState p').textContent = savedOnly ? 'Save a story with the star button and it will be ready here.' : activeTopic ? `No stories match ${activeTopic} in your selected categories right now. Try another topic or category.` : 'Try another category or widen your followed topics.';
+    $('#emptyState h3').textContent = savedOnly ? 'Nothing saved yet' : activeTopic ? `No stories for ${activeTopic} yet` : prefs.followed.length ? 'No stories match your followed topics yet' : 'No stories in this orbit yet';
+    $('#emptyState p').textContent = savedOnly ? 'Save a story with the star button and it will be ready here.' : activeTopic ? `No stories match ${activeTopic} in your selected categories right now. Try another topic or category.` : prefs.followed.length ? 'Your briefing matches both your selected categories and followed topics. Add a topic or category to broaden it.' : 'Try another category or widen your followed topics.';
     $('#emptyManage').classList.toggle('hidden', savedOnly);
   } else {
     $('#emptyManage').classList.remove('hidden');
@@ -97,8 +117,8 @@ function renderStories() {
       <div class="story-source"><span class="publisher-mark">${esc((story.publisher || 'N').slice(0, 1).toUpperCase())}</span><span>${esc(story.publisher || 'Original publisher')}</span><span class="source-divider">·</span><span>Source report</span><a href="${esc(story.url)}" target="_blank" rel="noopener noreferrer" aria-label="Open original source">↗</a></div>
     </article>`;
   }).join('');
-  $('#bannerTitle').textContent = visible.length ? `A fresh look at ${visible.length} ${visible.length === 1 ? 'story' : 'stories'}.` : savedOnly && stories.length ? 'Your reading list is waiting.' : 'Your briefing is ready to take shape.';
-  $('#bannerSummary').textContent = activeTopic && visible.length ? `${visible.length} stories matching ${activeTopic}, from your selected categories.` : visible.length ? `${visible.length} stories from your selected categories${prefs.followed.length ? `, ranked around ${prefs.followed.slice(0, 3).join(', ')}` : ''}.` : activeTopic ? `Showing stories that match ${activeTopic}.` : 'Curated around what matters to you, with original sources just one click away.';
+  $('#bannerTitle').textContent = visible.length ? savedOnly ? `${visible.length} saved ${visible.length === 1 ? 'story' : 'stories'}.` : `A fresh look at ${visible.length} ${visible.length === 1 ? 'story' : 'stories'}.` : savedOnly && stories.length ? 'Your reading list is waiting.' : 'Your briefing is ready to take shape.';
+  $('#bannerSummary').textContent = savedOnly ? 'Your saved stories stay here, ready when you want to read them.' : activeTopic && visible.length ? `${visible.length} stories matching ${activeTopic}, from your selected categories.` : visible.length ? `${visible.length} stories matching your selected categories${prefs.followed.length ? ` and followed topics ${prefs.followed.slice(0, 3).join(', ')}` : ''}.` : activeTopic ? `Showing stories that match ${activeTopic}.` : 'Curated around what matters to you, with original sources just one click away.';
 }
 
 function updateDate() {
@@ -116,6 +136,29 @@ function renderPreferences() {
   $('#excludedTopics').value = (prefs.excluded || []).join(', ');
   $('#regionSelect').value = prefs.region || 'Global';
   $('#briefingTime').value = prefs.time || '07:00';
+  renderNotificationControls();
+}
+
+function renderNotificationControls() {
+  const button = $('#enableNotifications');
+  const status = $('#notificationStatus');
+  if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+    button.disabled = true;
+    button.textContent = 'Notifications unavailable';
+    status.textContent = 'This browser does not support device notifications.';
+  } else if (Notification.permission === 'granted') {
+    button.disabled = false;
+    button.textContent = 'Send a test notification';
+    status.textContent = `Notifications are enabled. Daily reminder: ${prefs.time}. Keep this site open for the reminder.`;
+  } else if (Notification.permission === 'denied') {
+    button.disabled = true;
+    button.textContent = 'Notifications blocked';
+    status.textContent = 'Allow notifications for this site in your browser settings to turn reminders on.';
+  } else {
+    button.disabled = false;
+    button.textContent = 'Enable notifications';
+    status.textContent = 'A reminder is sent at your chosen time while this site is open.';
+  }
 }
 
 function openPreferences() { renderPreferences(); $('#preferencesDialog').showModal(); }
@@ -215,9 +258,16 @@ $('#enableNotifications').addEventListener('click', async () => {
   if (!('serviceWorker' in navigator)) { status.textContent = 'This browser does not support service workers.'; return; }
   try {
     await navigator.serviceWorker.register('/sw.js');
-    const permission = await Notification.requestPermission();
-    if (permission === 'granted') { status.textContent = 'Notifications enabled on this device. Keep the app available for its local reminder.'; scheduleLocalReminder(); }
-    else status.textContent = 'Notifications were not enabled. You can change this in browser settings.';
+    const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+    if (permission === 'granted') {
+      scheduleLocalReminder();
+      const registration = await navigator.serviceWorker.ready;
+      await registration.showNotification('Daily Briefing is ready', { body: `Test notification sent. Your personalized reminder is set for ${prefs.time}. Keep this site open.`, icon: '/icon.svg', badge: '/icon.svg', data: { url: '/' } });
+      renderNotificationControls();
+      status.textContent = `Test notification sent. Daily reminder: ${prefs.time}. Keep this site open.`;
+      return;
+    }
+    renderNotificationControls();
   } catch { status.textContent = 'Could not set up notifications on this browser.'; }
 });
 
